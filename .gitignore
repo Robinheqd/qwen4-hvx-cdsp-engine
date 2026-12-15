@@ -1,0 +1,38 @@
+# Build outputs & generated FastRPC stubs
+build/
+*.o
+*.so
+*.a
+*.dll
+*.exe
+*.out
+qwen4_host
+
+# Model weights, tokenizer & runtime artifacts
+*.q4bin
+*.safetensors
+*.gguf
+*.bin
+tokenizer.json
+vocab.json
+merges.txt
+
+# Proprietary third-party SDKs / NDKs (must be installed separately by user)
+sdk/
+third_party/
+Hexagon_SDK/
+ndk/
+
+# Logs, temporary scripts & OS/editor clutter
+*.log
+*.tmp
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.vscode/
+.idea/
+*.lnk
+Thumbs.db
+.DS_Store

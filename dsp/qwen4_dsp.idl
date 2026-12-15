@@ -1,0 +1,137 @@
+//=============================================================================
+// qwen4_dsp.idl - FastRPC interface (ARM64 host <-> Hexagon v79 cDSP)
+// Milestones 1-3: Capabilities, HVX probe, persistent slab model_init & forward
+//=============================================================================
+
+#include "AEEStdDef.idl"
+#include "remote.idl"
+
+const string IDL_VERSION = "1.1.0";
+
+interface qwen4_dsp : remote_handle64 {
+    // --- Milestone 1 APIs ---
+    AEEResult get_caps(
+        rout unsigned long arch_ver,
+        rout unsigned long hvx_units,
+        rout unsigned long vtcm_total_kb,
+        rout unsigned long vtcm_max_page_kb,
+        rout unsigned long clk_mhz
+    );
+
+    AEEResult set_power_mode(
+        in long turbo_enable
+    );
+
+    AEEResult hvx_dot_i8_probe(
+        in sequence<octet> vec_a,
+        in sequence<octet> vec_b,
+        in long num_iters,
+        rout long long dot_out,
+        rout unsigned long long pcycles_out,
+        rout unsigned long long qtimer_ticks_out,
+        rout unsigned long long time_us_out,
+        rout unsigned long align_flags_out
+    );
+
+    // --- Milestone 3 APIs ---
+    AEEResult model_init(
+        in sequence<octet> hdr_and_dir,
+        in sequence<unsigned long long> slab_dsp_vaddrs,
+        in sequence<unsigned long long> slab_region_starts,
+        in sequence<unsigned long long> slab_region_ends,
+        in unsigned long long kv_dsp_vaddr,
+        in unsigned long long kv_bytes,
+        rout unsigned long vtcm_acquired_kb,
+        rout unsigned long worker_threads
+    );
+
+    AEEResult model_reset_state();
+
+    AEEResult set_slab_vaddr(
+        in unsigned long slab_idx,
+        in unsigned long long dsp_vaddr
+    );
+
+    AEEResult get_power_info(
+        rout unsigned long accepted_core_corner,
+        rout unsigned long accepted_bus_corner,
+        rout unsigned long clk_mhz,
+        rout unsigned long dcvs_enabled,
+        rout unsigned long long max_bus_bw
+    );
+
+    AEEResult kernel_parity_check(
+        rout sequence<float> metrics_out
+    );
+
+    AEEResult forward_token(
+        in long token_id,
+        in long pos,
+        in long start_layer,
+        in sequence<octet> staged_desc,
+        in unsigned long long stage_dsp_vaddr,
+        in unsigned long stage_len,
+        rout long status_out,
+        rout long pause_layer_out,
+        rout sequence<long> cold_req_ids,
+        rout sequence<float> logits_out,
+        rout unsigned long long pcycles_out,
+        rout unsigned long long time_us_out,
+        rout sequence<unsigned long long> prof_us_out
+    );
+
+    // --- Variable-M (M=1..4) Batched Forward + Speculative Checkpoint/Rollback ---
+    AEEResult save_checkpoint();
+
+    AEEResult restore_and_replay(
+        in long accepted_count
+    );
+
+    AEEResult forward_batch(
+        in sequence<long> token_ids,
+        in long start_pos,
+        in long start_layer,
+        in long top_k_override,
+        in sequence<octet> staged_desc,
+        in unsigned long long stage_dsp_vaddr,
+        in unsigned long stage_len,
+        rout long status_out,
+        rout long pause_layer_out,
+        rout sequence<long> cold_req_ids,
+        rout sequence<float> logits_out,
+        rout unsigned long long pcycles_out,
+        rout unsigned long long time_us_out,
+        rout sequence<unsigned long long> prof_us_out
+    );
+
+    // --- Persistent Single-Invoke Doorbell Queue (1 FastRPC invoke per token) ---
+    AEEResult forward_token_db(
+        in long token_id,
+        in long pos,
+        in unsigned long long doorbell_dsp_vaddr,
+        rout sequence<float> logits_out,
+        rout unsigned long long pcycles_out,
+        rout unsigned long long time_us_out,
+        rout sequence<unsigned long long> prof_us_out
+    );
+
+    // --- Native 1-Layer MTP Speculative Drafter (model-mtp.safetensors) ---
+    AEEResult mtp_init(
+        in sequence<octet> directory_bytes,
+        in unsigned long long dense_slab_vaddr,
+        in unsigned long dense_slab_bytes
+    );
+
+    AEEResult mtp_draft_step(
+        in long token_id,
+        in long pos,
+        in long step_idx,
+        in sequence<octet> staged_desc,
+        in unsigned long long stage_dsp_vaddr,
+        in unsigned long stage_len,
+        rout long status_out,
+        rout sequence<long> cold_req_ids,
+        rout sequence<float> logits_out,
+        rout unsigned long long time_us_out
+    );
+};
